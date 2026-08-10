@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Путеводитель: Барселона и Льорет-де-Мар</title>
+    <!-- Подключение стилей и скрипта Leaflet через cdnjs (оптимизировано под iOS Safari) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --day1-color: #2980b9;
+            --day2-color: #27ae60;
+            --lloret-color: #e67e22;
+            --bg: #f8f9fa;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; background: var(--bg); color: #333; padding-bottom: 30px; }
+        header { background: var(--primary); color: white; padding: 18px 15px; text-align: center; }
+        header h1 { font-size: 1.3rem; margin-bottom: 4px; }
+        header p { font-size: 0.85rem; opacity: 0.85; }
+        
+        /* Исправление наслоения кнопок для Safari iOS */
+        .nav-tabs { 
+            display: flex; 
+            flex-wrap: nowrap;
+            background: #fff; 
+            border-bottom: 1px solid #e0e0e0; 
+            overflow-x: auto; 
+            -webkit-overflow-scrolling: touch; 
+            scroll-behavior: smooth;
+            width: 100%;
+        }
+        .tab-btn { 
+            flex: 0 0 auto; 
+            min-width: 100px;
+            padding: 12px 10px; 
+            text-align: center; 
+            background: none; 
+            border: none; 
+            font-weight: 600; 
+            font-size: 0.85rem; 
+            color: #666; 
+            white-space: nowrap; 
+            border-bottom: 3px solid transparent; 
+            cursor: pointer;
+            -webkit-appearance: none;
+        }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        #map-container { width: 100%; height: 320px; background: #e5e3df; position: relative; z-index: 1; }
+        #map { width: 100%; height: 100%; z-index: 1; display: flex; align-items: center; justify-content: center; }
+        
+        .map-filter { position: absolute; top: 10px; right: 10px; z-index: 1000; background: rgba(255, 255, 255, 0.95); padding: 6px 10px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); font-size: 0.75rem; }
+        .map-filter label { margin-right: 8px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+
+        .content { padding: 15px; max-width: 800px; margin: 0 auto; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #f0f0f0; }
+        .card h3 { font-size: 1.05rem; color: var(--primary); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .badge { font-size: 0.7rem; padding: 3px 8px; border-radius: 12px; color: white; font-weight: normal; }
+        .badge.day1 { background: var(--day1-color); }
+        .badge.day2 { background: var(--day2-color); }
+        .badge.lloret { background: var(--lloret-color); }
+
+        .info-line { font-size: 0.85rem; margin-bottom: 6px; color: #555; }
+        .info-line strong { color: #222; }
+
+        .ticket-btn { display: block; background: #ebf5fb; color: #2980b9; text-decoration: none; padding: 10px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: bold; margin-top: 8px; border: 1px solid #aed6f1; text-align: center; width: 100%; -webkit-appearance: none; }
+        
+        .route-step { border-left: 2px dashed #ccc; padding-left: 12px; margin-left: 5px; position: relative; margin-bottom: 12px; }
+        .route-step::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; position: absolute; left: -5px; top: 6px; }
+
+        .logistics-box { background: #fff8e7; border-left: 4px solid #f39c12; padding: 14px; border-radius: 6px; margin-bottom: 15px; font-size: 0.85rem; line-height: 1.5; }
+        .logistics-box h4 { color: #d35400; font-size: 0.95rem; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+        .logistics-box ul { margin-left: 18px; margin-top: 6px; }
+        .logistics-box li { margin-bottom: 4px; }
+        
+        .transport-tip { background: #eef9f6; border-left: 4px solid #1abc9c; padding: 10px 12px; border-radius: 6px; margin: 8px 0; font-size: 0.82rem; color: #16a085; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Барселона и Льорет-де-Мар</h1>
+    <p>План осмотра без гида (Отель Acapulco)</p>
+</header>
+
+<!-- Вкладки навигации по маршрутам -->
+<div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('day1', event)">День 1: Гауди</button>
+    <button class="tab-btn" onclick="switchTab('day2', event)">День 2: Обзорный</button>
+    <button class="tab-btn" onclick="switchTab('express', event)">1 день (Экспресс)</button>
+    <button class="tab-btn" onclick="switchTab('lloret', event)">День в Льорете</button>
+</div>
+
+<!-- Интерактивная карта -->
+<div id="map-container">
+    <div id="map"></div>
+    <div class="map-filter">
+        <label><input type="checkbox" id="check-day1" checked onchange="updateMarkers()"> Д1</label>
+        <label><input type="checkbox" id="check-day2" checked onchange="updateMarkers()"> Д2</label>
+        <label><input type="checkbox" id="check-lloret" checked onchange="updateMarkers()"> Льорет</label>
+    </div>
+</div>
+
+<div class="content">
+
+    <!-- ДЕНЬ 1 -->
+    <div id="tab-day1" class="tab-content active">
+        <div class="logistics-box">
+            <h4>🚍 Подробный проезд: Льорет-де-Мар ↔ Барселона</h4>
+            <ul>
+                <li><strong>От отеля Acapulco до автовокзала:</strong> Выйти из отеля на Carrer de Josep de Togores, повернуть на Avinguda del Choperal — автовокзал <em>Estació d'autobusos de Lloret de Mar</em> находится всего в 350 м (4-5 минут пешком).</li>
+                <li><strong>Автобус Moventis (Sarfa):</strong> Прямой экспресс-автобус до Барселоны. Ходит каждые 30–60 минут. Время в пути — около 1 часа.</li>
+                <li><strong>Прибытие в Барселону:</strong> Автобус приходит на главный автовокзал <strong>Estació del Nord</strong> (перроны прибытия на нижнем уровне).</li>
+                <li><strong>Покупка билетов:</strong> На сайте <code>moventis.es</code> онлайн заранее или в кассе автовокзала Льорета. Выбирайте утренний рейс (08:00 - 08:30). Для обратного рейса (например, на 19:30 или 20:30) сохраняйте или бронируйте место заранее!</li>
+            </ul>
+        </div>
+
+        <div class="logistics-box" style="background: #eef4f8; border-left-color: #3498db;">
+            <h4 style="color: #2980b9;">🎫 Общественный транспорт в Барселоне (Инструкция)</h4>
+            <ul>
+                <li><strong>Проездной T-casual (1 зона):</strong> Карточка на 10 поездок. Продается в автоматах на любой станции метро. Позволяет делать бесплатные пересадки между метро и автобусами в течение 75 минут. (Важно: каждый пассажир должен иметь свою карту T-casual).</li>
+                <li><strong>Оплата банковской картой:</strong> В автобусах Барселоны можно прикладывать банковскую карту прямо к валидатору у входа (как в метро).</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>Храм Святого Семейства <span class="badge day1">10:00</span></h3>
+            <div class="info-line"><strong>Как добраться от Estació del Nord:</strong> 
+                <ol style="margin-left: 18px; margin-top: 4px;">
+                    <li>Из здания автовокзала спуститься к станции метро <strong>Arc de Triomf</strong> (Красная линия L1).</li>
+                    <li>Проехать 1 остановку до станции <strong>Marina</strong>.</li>
+                    <li>Перейти на Фиолетовую линию L2 и проехать 2 остановки до станции <strong>Sagrada Família</strong>.</li>
+                    <li><em>Альтернатива (без метро):</em> Пешком 1.2 км по прямой улице Carrer de Marina (спокойным шагом ~18 минут).</li>
+                </ol>
+            </div>
+            <div class="info-line"><strong>Что смотреть:</strong> Фасады Рождества и Страстей Христовых, внутренний зал с колоннами-деревьями и витражами.</div>
+            <a href="https://sagradafamilia.org" target="_blank" rel="noopener" class="ticket-btn">🎟️ Покупать билет на sagradafamilia.org</a>
+        </div>
+
+        <div class="card">
+            <h3>Пассеч-де-Грасия (Дома Гауди) <span class="badge day1">12:30</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> От станции метро <em>Sagrada Família</em> сесть на Синюю линию <strong>L5</strong> и проехать 2 остановки до станции <strong>Diagonal</strong>.</div>
+            <div class="info-line"><strong>Маршрут:</strong> Выйти на проспект Пассеч-де-Грасия и спускаться пешком вниз. По пути:
+                <ul>
+                    <li><strong>Дом Мила (Casa Milà / La Pedrera):</strong> Знаменитый «каменный дом» с волнистым фасадом.</li>
+                    <li><strong>Дом Бальо (Casa Batlló):</strong> «Дом с костями» и чешуйчатой крышей в стиле дракона.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Улица Петритшол и Бокерия <span class="badge day1">14:30</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> От Casa Batlló спускаться пешком прямо по бульвару вниз (около 10-12 минут). Улица Carrer de Petritxol будет справа перед рынком.</div>
+            <div class="info-line"><strong>Что делать:</strong> Попробовать традиционный чуррос с густым горячим шоколадом в кафе <em>Granja La Pallaresa</em> на исторической улице, затем зайти на рынок Бокерия (Mercat de la Boqueria) на обед свежими морепродуктами и тапас.</div>
+        </div>
+
+        <div class="card">
+            <h3>Прогулка по бульвару Рамбла <span class="badge day1">16:00</span></h3>
+            <div class="info-line"><strong>Маршрут прогулки:</strong> Спуститься от рынка Бокерия вниз по легендарному пешеходному бульвару:
+                <ul style="margin-left: 18px; margin-top: 4px;">
+                    <li><strong>Фонтан Каналетас (Font de Canaletes):</strong> В начале бульвара. По поверью, отпивший из него обязательно вернется в Барселону.</li>
+                    <li><strong>Мозаика Жоана Миро:</strong> Яркий круг прямо на мостовой бульвара напротив театра Лисеу.</li>
+                    <li><strong>Королевская площадь (Plaça Reial):</strong> Уютная площадь с пальмами справа от Рамблы, где установлены первые фонари работы молодого Гауди.</li>
+                    <li><strong>Памятник Колумбу (Mirador de Colom):</strong> Завершение бульвара у Старого порта.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Готический квартал и Улица Епископа <span class="badge day1">17:30</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Свернуть от Королевской площади или Рамблы влево в узкие улочки Старого города.</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Живописная улица <em>Carrer del Bisbe</em> с ажурным неоготическим мостиком Епископа и Кафедральный собор Барселоны.</div>
+            <div class="transport-tip">
+                🚶‍♂️ <strong>Возвращение на автовокзал:</strong> От Кафедрального собора дойти пешком до автовокзала Estació del Nord (всего 15 минут через парк Цитадели) или проехать 1 остановку на метро L1 от <em>Urquinaona</em> до <em>Arc de Triomf</em>.
+            </div>
+        </div>
+    </div>
+
+    <!-- ДЕНЬ 2 -->
+    <div id="tab-day2" class="tab-content">
+        <div class="card">
+            <h3>Парк Гуэля <span class="badge day2">10:00</span></h3>
+            <div class="info-line"><strong>Как добраться от Estació del Nord:</strong>
+                <ol style="margin-left: 18px; margin-top: 4px;">
+                    <li>Метро L1 от <em>Arc de Triomf</em> до <em>Catalunya</em> (1 остановка).</li>
+                    <li>На Площади Каталонии найти остановку <strong>автобуса № 24</strong>.</li>
+                    <li>Ехать до остановки <em>Carretera del Carmel - Park Güell</em>. Этот автобус довозит прямо к верхнему входу, избавляя от крутого подъема пешком!</li>
+                </ol>
+            </div>
+            <div class="info-line"><strong>Что смотреть:</strong> Знаменитая мозаичная скамья-змея, пряничные домики, парадная лестница с драконом и панорамный вид на весь город.</div>
+            <a href="https://parkguell.barcelona" target="_blank" rel="noopener" class="ticket-btn">🎟️ Покупать билет на parkguell.barcelona</a>
+        </div>
+
+        <div class="card">
+            <h3>Площадь Испании и Монжуик <span class="badge day2">13:00</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> У того же верхнего входа в Парк Гуэля сесть на городской <strong>автобус D40</strong> и ехать до конечной остановки <em>Plaça d'Espanya</em> (~30 минут в пути).</div>
+            <div class="info-line"><strong>Что смотреть:</strong> 
+                <ul>
+                    <li><strong>ТЦ Arenas de Barcelona:</strong> Подняться на верхний этаж на эскалаторе внутри здания (бесплатно) на круговую смотровую площадку с ресторанами.</li>
+                    <li><strong>Национальный дворец:</strong> Пройти от площади по эспланаде с фонтанами. Подъем к дворцу оборудован эскалаторами.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Набережная Барселонета <span class="badge day2">16:00</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> На Площади Испании сесть на скоростной <strong>автобус D20</strong> и ехать до остановки <em>Pg. Marítim - Barceloneta Beach</em> (около 20 минут).</div>
+            <div class="info-line"><strong>Что делать:</strong> Отдых у моря, неспешная прогулка вдоль променада и ужин в прибрежном ресторане перед отправлением на автовокзал.</div>
+            <div class="transport-tip">
+                🚌 <strong>Возвращение на автовокзал:</strong> Автобус D20 идет прямо от Барселонеты в сторону центра, либо на метро L4 от станции <em>Barceloneta</em> до <em>Urquinaona</em> / <em>Arc de Triomf</em>.
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКСПРЕСС 1 ДЕНЬ -->
+    <div id="tab-express" class="tab-content">
+        <div class="logistics-box">
+            Оптимальный маршрут «Все включено» при выезде в Барселону на 1 день.
+        </div>
+        <div class="route-step">
+            <strong>10:00 — Sagrada Família:</strong> Главный храм города (метро L1+L2 от автовокзала).
+        </div>
+        <div class="route-step">
+            <strong>12:30 — Проспект Пассеч-де-Грасия:</strong> Дома Мила и Бальо (метро L5).
+        </div>
+        <div class="route-step">
+            <strong>14:00 — Обед на рынке Бокерия:</strong> Спуск пешком через улицу Петритшол.
+        </div>
+        <div class="route-step">
+            <strong>15:30 — Прогулка по Рамбле и Готический квартал:</strong> Улица Епископа (Carrer del Bisbe), Королевская площадь и Собор.
+        </div>
+        <div class="route-step">
+            <strong>17:30 — Старый порт и Памятник Колумбу:</strong> Выход к набережной перед возвращением на автовокзал.
+        </div>
+    </div>
+
+    <!-- ДЕНЬ В ЛЬОРЕТЕ И ОКРЕСТНОСТЯХ -->
+    <div id="tab-lloret" class="tab-content">
+        <div class="logistics-box" style="background: #fff3e0; border-left-color: #e67e22;">
+            <h4 style="color: #d35400;">🌴 Отдых в Льорете и близлежащих городках</h4>
+            <p>Все эти места находятся либо в пешей доступности от отеля Acapulco, либо в 15–40 минутах езды на локальном транспорте без необходимости ехать в Барселону.</p>
+        </div>
+
+        <h3 style="font-size: 1rem; color: #2c3e50; margin: 15px 0 10px 0; border-bottom: 2px solid #e67e22; padding-bottom: 4px;">📍 В самом Льорет-де-Мар (Пешком от отеля)</h3>
+
+        <div class="card">
+            <h3>Сады Святой Клотильды <span class="badge lloret">Льорет</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Из отеля Acapulco — 20 минут пешком или на городском автобусе L2 от автовокзала.</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Парковый ансамбль в стиле итальянского Возрождения на утесе над морем.</div>
+            <a href="#" class="ticket-btn" onclick="alert('Билеты приобретаются в кассе на входе (~6€)'); return false;">🎟️ Вход ~6€ (в кассе на месте)</a>
+        </div>
+
+        <div class="card">
+            <h3>Замок на пляже (Castell d'en Plaja) и тропа Camí de Ronda <span class="badge lloret">Льорет</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Пешком 15 минут от отеля Acapulco на северный край главного пляжа Льорет (бухта Sa Caleta).</div>
+            <div class="info-line"><strong>Что делать:</strong> Живописный неоготический замок-усадьба прямо на скале над морем (символ города). От него начинается скальная тропа <em>Camí de Ronda</em> с захватывающими видами на сосны и море.</div>
+        </div>
+
+        <div class="card">
+            <h3>Памятник «Жена рыбака» (Dona Marinera) <span class="badge lloret">Льорет</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Пешком 12 минут от отеля на южную смотровую площадку пляжа Льорет.</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Бронзовая скульптура женщины, смотрящей в море, и отличная смотровая площадка на весь залив и скалы.</div>
+        </div>
+
+        <h3 style="font-size: 1rem; color: #2c3e50; margin: 20px 0 10px 0; border-bottom: 2px solid #e67e22; padding-bottom: 4px;">⛵ Близлежащие городки (15–20 минут)</h3>
+
+        <div class="card">
+            <h3>Тосса-де-Мар (Tossa de Mar) <span class="badge lloret">12 км от Льорета</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Автобус Moventis/Pujol от автовокзала Льорета (20 минут) или на туристическом прогулочном катере <em>Dofi Jets</em> по морю от пляжа Льорет.</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Единственная сохранившаяся средневековая крепость-город <strong>Vila Vella</strong> на всем побережье Каталонии с башнями, узкими каменными улочками и маяком с потрясающими видами.</div>
+        </div>
+
+        <div class="card">
+            <h3>Ботанический сад Маримуртра и Замок Сан-Жуан <span class="badge lloret">Бланес (6 км)</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Рейсовый автобус Льорет — Бланес (15 мин), далее туристический паровозик или пешком.</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Один из красивейших ботанических садов Европы с белой ротондой над обрывом к морю и средневековая смотровая башня Замка Сан-Жуан на холме над Бланесом.</div>
+            <a href="https://marimurtra.cat" target="_blank" rel="noopener" class="ticket-btn">🎟️ Билеты на marimurtra.cat</a>
+        </div>
+
+        <h3 style="font-size: 1rem; color: #2c3e50; margin: 20px 0 10px 0; border-bottom: 2px solid #e67e22; padding-bottom: 4px;">🏰 Историческая поездка на полдня (40 минут)</h3>
+
+        <div class="card">
+            <h3>Древний город Жирона (Girona) <span class="badge lloret">40 км на север</span></h3>
+            <div class="info-line"><strong>Как добраться:</strong> Прямой автобус Moventis (Sarfa) от автовокзала Льорета до автовокзала Жироны (~40–45 минут).</div>
+            <div class="info-line"><strong>Что смотреть:</strong> Величественный Кафедральный собор Жироны (место съемок «Игры Престолов»), старинный Еврейский квартал (El Call), разноцветные домики вдоль реки Ониар и крепостная стена.</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Скрипт карт и интерактивности с оптимизацией под Safari -->
+<script>
+    let map = null;
+    let markers = [];
+
+    const locations = [
+        // Логистика
+        { name: "Estació del Nord (Автовокзал)", lat: 41.3944, lng: 2.1825, category: "day1", text: "Прибытие автобуса Sarfa из Льорет-де-Мар." },
+
+        // День 1
+        { name: "Sagrada Família", lat: 41.4036, lng: 2.1744, category: "day1", text: "Храм Святого Семейства. Билет покупается заранее онлайн!" },
+        { name: "Passeig de Gràcia", lat: 41.3917, lng: 2.1649, category: "day1", text: "Дома Гауди: Casa Batlló и Casa Milà." },
+        { name: "Carrer de Petritxol", lat: 41.3831, lng: 2.1722, category: "day1", text: "Историческая улица сладостей и чуррос." },
+        { name: "Mercat de la Boqueria", lat: 41.3817, lng: 2.1715, category: "day1", text: "Рынок Бокерия — морепродукты и тапас." },
+        { name: "La Rambla & Plaça Reial", lat: 41.3800, lng: 2.1735, category: "day1", text: "Прогулка по бульвару Рамбла и Королевская площадь." },
+        { name: "Carrer del Bisbe", lat: 41.3833, lng: 2.1764, category: "day1", text: "Улица Епископа и ажурный мостик." },
+        
+        // День 2
+        { name: "Park Güell", lat: 41.4145, lng: 2.1527, category: "day2", text: "Парк Гуэля. Подъезд на автобусе № 24 от Pl. Catalunya." },
+        { name: "Plaça d'Espanya", lat: 41.3751, lng: 2.1491, category: "day2", text: "Площадь Испании, ТЦ Arenas и эскалаторы к дворцу Монжуик." },
+        { name: "Barceloneta Beach", lat: 41.3784, lng: 2.1896, category: "day2", text: "Набережная Барселонета и отдых у моря." },
+
+        // Льорет и окрестности
+        { name: "Hotel Acapulco", lat: 41.6994, lng: 2.8407, category: "lloret", text: "Отель в Льорет-де-Мар." },
+        { name: "Jardins de Santa Clotilde", lat: 41.6919, lng: 2.8335, category: "lloret", text: "Сады Святой Клотильды." },
+        { name: "Castell d'en Plaja", lat: 41.6998, lng: 2.8583, category: "lloret", text: "Замок на скале и начало тропы Camí de Ronda." },
+        { name: "Dona Marinera", lat: 41.6958, lng: 2.8468, category: "lloret", text: "Памятник Жене Рыбака и смотровая площадка." },
+        { name: "Tossa de Mar (Vila Vella)", lat: 41.7175, lng: 2.9333, category: "lloret", text: "Средневековая крепость у моря (20 мин от Льорета)." },
+        { name: "Jardí Botànic Marimurtra", lat: 41.6780, lng: 2.8015, category: "lloret", text: "Ботанический сад в Бланесе над морем." },
+        { name: "Girona (Barri Vell)", lat: 41.9825, lng: 2.8242, category: "lloret", text: "Историческая Жирона (40 мин на автобусе)." }
+    ];
+
+    const colors = {
+        day1: "#2980b9",
+        day2: "#27ae60",
+        lloret: "#e67e22"
+    };
+
+    function createIcon(color) {
+        return L.divIcon({
+            className: 'custom-icon',
+            html: `<div style="background-color:${color}; width:14px; height:14px; border-radius:50%; border:2px solid white; box-shadow:0 0 5px rgba(0,0,0,0.4);"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+        });
+    }
+
+    // Запуск инициализации карты после полной загрузки DOM
+    document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+    });
+
+    function initMap() {
+        const mapEl = document.getElementById('map');
+        if (!mapEl) return;
+
+        if (typeof L === 'undefined') {
+            mapEl.innerHTML = '<div style="padding:20px; text-align:center; color:#666; font-size:0.85rem;">Для отображения интерактивной карты требуется подключение к интернету.<br>Весь текстовый план и маршруты доступны локально.</div>';
+            return;
+        }
+
+        try {
+            // Флаг tap: false решает проблему с некорректным откликом кликов в Safari iOS
+            map = L.map('map', {
+                tap: false
+            }).setView([41.3879, 2.1699], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+
+            updateMarkers();
+
+            // Перерасчет размеров контейнера карт для корректного рендеринга в Safari
+            setTimeout(() => {
+                if (map) map.invalidateSize();
+            }, 300);
+        } catch (e) {
+            console.error("Ошибка инициализации карты:", e);
+        }
+    }
+
+    function updateMarkers() {
+        if (!map) return;
+
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+
+        const showDay1 = document.getElementById('check-day1').checked;
+        const showDay2 = document.getElementById('check-day2').checked;
+        const showLloret = document.getElementById('check-lloret').checked;
+
+        locations.forEach(loc => {
+            if ((loc.category === 'day1' && showDay1) ||
+                (loc.category === 'day2' && showDay2) ||
+                (loc.category === 'lloret' && showLloret)) {
+                
+                const marker = L.marker([loc.lat, loc.lng], { icon: createIcon(colors[loc.category]) })
+                    .bindPopup(`<strong>${loc.name}</strong><br>${loc.text}`)
+                    .addTo(map);
+                
+                markers.push(marker);
+            }
+        });
+    }
+
+    function switchTab(tabId, event) {
+        if (event) event.preventDefault();
+
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        
+        const activeBtn = event ? event.currentTarget : document.querySelector(`button[onclick*="'${tabId}'"]`);
+        if (activeBtn) activeBtn.classList.add('active');
+
+        const activeContent = document.getElementById('tab-' + tabId);
+        if (activeContent) activeContent.classList.add('active');
+
+        if (map) {
+            if (tabId === 'lloret') {
+                map.setView([41.6950, 2.8370], 13);
+            } else {
+                map.setView([41.3879, 2.1699], 12);
+            }
+            // Вызов invalidateSize при смене вкладок гарантирует отрисовку плиток в Safari
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        }
+    }
+</script>
+
+</body>
+</html>
